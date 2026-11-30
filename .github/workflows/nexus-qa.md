@@ -3,6 +3,7 @@ name: NEXUS | QA Engineer
 on:
   slash_command:
     name: nexus-qa
+    strategy: centralized
     events: [pull_request, pull_request_comment]
   roles: [admin, maintainer, write]
 permissions:

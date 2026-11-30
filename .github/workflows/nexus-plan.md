@@ -3,6 +3,7 @@ name: NEXUS | Project Manager
 on:
   slash_command:
     name: nexus-plan
+    strategy: centralized
     events: [issues, issue_comment]
   roles: [admin, maintainer, write]
 permissions:

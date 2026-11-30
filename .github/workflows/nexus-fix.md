@@ -3,6 +3,7 @@ name: NEXUS | Developer
 on:
   slash_command:
     name: nexus-fix
+    strategy: centralized
     events: [issues, issue_comment]
   roles: [admin, maintainer, write]
 permissions:
