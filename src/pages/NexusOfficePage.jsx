@@ -11,10 +11,10 @@ async function call(action,extra={}){
 }
 export function NexusOfficePage(){
   const [runs,setRuns]=useState([]),[selected,setSelected]=useState(null),[detail,setDetail]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[fresh,setFresh]=useState(null),[note,setNote]=useState('');
-  const active=useRef(false),revision=useRef(0),selectedRef=useRef(null),pending=useRef(false);
+  const active=useRef(false),revision=useRef(0),selectedRef=useRef(null),pending=useRef(null);
   async function refresh(){
-    if(pending.current)return;pending.current=true;
-    const v=++revision.current;
+    if(pending.current!==null)return;
+    const v=++revision.current;pending.current=v;
     try{
       const data=await call('list');if(!active.current||v!==revision.current)return;
       setRuns(data.runs);const id=selectedRef.current||data.runs[0]?.id||null;
@@ -23,12 +23,12 @@ export function NexusOfficePage(){
       else setDetail(null);
       setFresh(new Date());setError('');
     }catch(e){if(active.current&&v===revision.current)setError(e.message);}
-    finally{pending.current=false;}
+    finally{if(pending.current===v)pending.current=null;}
   }
-  useEffect(()=>{active.current=true;refresh();const t=setInterval(()=>{if(document.visibilityState==='visible')refresh();},15000);return()=>{active.current=false;revision.current++;clearInterval(t);};},[]);
-  async function select(id){selectedRef.current=id;setSelected(id);setDetail(null);setNote('');revision.current++;pending.current=false;await refresh();}
-  async function dispatch(){if(!window.confirm('Start the synthetic NEXUS attendance mission? This consumes GitHub Actions minutes.'))return;setBusy(true);setNotice('');try{await call('dispatch');setNotice('GitHub accepted the mission. Refresh to locate the new run.');selectedRef.current=null;await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
-  async function review(decision){if(!detail||!note.trim())return;setBusy(true);try{await call('review',{run_id:detail.run.id,run_attempt:detail.run.attempt,decision,note});setNote('');setNotice('Review recorded. No code was merged or deployed.');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
+  useEffect(()=>{active.current=true;refresh();const t=setInterval(()=>{if(document.visibilityState==='visible')refresh();},15000);return()=>{active.current=false;revision.current++;pending.current=null;clearInterval(t);};},[]);
+  async function select(id){selectedRef.current=id;setSelected(id);setDetail(null);setNote('');revision.current++;pending.current=null;await refresh();}
+  async function dispatch(){if(!window.confirm('Start the synthetic NEXUS attendance mission? This consumes GitHub Actions minutes.'))return;setBusy(true);setNotice('');try{await call('dispatch');setNotice('GitHub accepted the mission. Refresh to locate the new run.');selectedRef.current=null;revision.current++;pending.current=null;await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
+  async function review(decision){if(!detail||!note.trim())return;setBusy(true);try{await call('review',{run_id:detail.run.id,run_attempt:detail.run.attempt,decision,note});setNote('');setNotice('Review recorded. No code was merged or deployed.');revision.current++;pending.current=null;await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
   const events=detail?.events||[],state=events.filter(e=>e.agent==='orchestrator').at(-1)?.state;
   const eligible=detail?.source==='persisted_artifact'&&detail.run.conclusion==='success'&&['blocked','awaiting_human_review'].includes(state);
   const hasActive=runs.some(r=>r.status!=='completed');
@@ -37,7 +37,7 @@ export function NexusOfficePage(){
     <div className="nx-fresh" role="status">{fresh?'Last synchronized '+fresh.toLocaleTimeString():'Awaiting backend connection'} · GitHub run status polls every 15 seconds; agent evidence arrives after completion.</div>
     {error&&<div className="nx-alert" role="alert">{error} {fresh?'Displayed data may be stale.':''}</div>}{notice&&<div className="nx-notice" role="status">{notice}</div>}
     <section className="nx-panel"><div className="nx-row"><div><p className="nx-kicker">MISSION CONTROL</p><h2>Attendance midnight-boundary validation</h2></div><strong className="nx-state" data-state={state||detail?.run.status}>{state?.replaceAll('_',' ')||detail?.run.status||'No mission selected'}</strong></div><p>Candidate changes are restricted to an isolated source fixture. No student records, production changes or automatic deployment.</p>
-    <label>Workflow run <select value={selected||''} onChange={e=>select(Number(e.target.value))}><option value="" disabled>Select run</option>{runs.map(r=><option key={r.id} value={r.id}>#{r.id} · {r.status} {r.conclusion||''}</option>)}</select></label>
+    <label>Workflow run <select value={selected||''} disabled={busy} onChange={e=>select(Number(e.target.value))}><option value="" disabled>Select run</option>{runs.map(r=><option key={r.id} value={r.id}>#{r.id} · {r.status} {r.conclusion||''}</option>)}</select></label>
     {detail&&<a href={detail.run.url} target="_blank" rel="noreferrer">Open GitHub run <ExternalLink size={14}/></a>}
     </section>
     <section className="nx-panel"><h2>Virtual office</h2><div className="nx-grid">{roles.map(([id,name,Icon])=>{const e=events.filter(x=>x.agent===id).at(-1);return <article className="nx-desk" key={id}><div className="nx-workstation"><Icon size={34}/><span aria-hidden="true">▰ ▰ ▰</span></div><h3>{name}</h3><strong className="nx-state" data-state={e?.state}>{e?.state||'No evidence yet'}</strong><p>{e?.detail||'Awaiting mission evidence.'}</p></article>;})}</div></section>
