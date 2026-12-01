@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.0";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
-import { runId, validateEvents, missionState, canReview, normalizeRun, isOfficeRun } from "./contract.mjs";
+import { runId, validateEvents, missionState, canReview, normalizeRun, isOfficeRun, missionProfile } from "./contract.mjs";
 
 const repo="https://api.github.com/repos/ArgelLucas/gh-aw-trial";
 const workflow="/actions/workflows/nexus-office.yml";
@@ -90,11 +90,12 @@ Deno.serve(async req=>{
       case "list": return reply({runs:await getRuns()});
       case "detail": {let id;try{id=runId(body.run_id);}catch{throw new ApiError(400,"Invalid run ID.");}return reply(await evidence(id));}
       case "dispatch":{
+        let mission;try{mission=missionProfile(body.mission);}catch{throw new ApiError(400,"Unknown mission profile.");}
         if((await getRuns()).some((r:any)=>r.status!=="completed"))throw new ApiError(409,"A NEXUS mission is already active.");
         const reservation=await db.rpc("nexus_reserve_dispatch",{p_actor:identity.user.id});
         if(reservation.error)throw new ApiError(503,"Dispatch reservation unavailable; apply the migration first.");
         if(reservation.data!==true)throw new ApiError(429,"A mission was requested recently. Check run history before trying again.");
-        const r=await github(workflow+"/dispatches",{method:"POST",body:JSON.stringify({ref:"main"})});
+        const r=await github(workflow+"/dispatches",{method:"POST",body:JSON.stringify({ref:"main",inputs:{mission}})});
         if(!r.ok)throw new ApiError(502,"GitHub did not confirm dispatch ("+r.status+"). Check run history before retrying.");
         return reply({accepted:true},202);
       }

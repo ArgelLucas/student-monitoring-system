@@ -30,3 +30,8 @@ export function normalizeRun(run) {
 export function isOfficeRun(run) {
   return run.head_branch==='main' && String(run.path||'').split('@')[0]==='.github/workflows/nexus-office.yml';
 }
+
+export function missionProfile(value='overnight') {
+  if(!['overnight','hardened','audit'].includes(value))throw new Error('Invalid mission profile');
+  return value;
+}
