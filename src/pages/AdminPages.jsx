@@ -43,7 +43,6 @@ import {
   UsersRound,
   X,
   ClipboardList,
-  BrainCircuit,
 } from "lucide-react";
 import {
   Card,
@@ -95,7 +94,6 @@ const NAV = [
   ["/admin/class-records", "Class records", ClipboardList],
   ["/admin/reports", "Reports", BarChart3],
   ["/admin/audit", "Activity log", Activity],
-  ["/admin/nexus", "SMS NEXUS", BrainCircuit],
 ];
 const section = (data, id) =>
   data.sections.find((s) => Number(s.id) === Number(id))?.code || "—";
