@@ -9,7 +9,7 @@ test('identity instrumentation preserves roster RPCs except fixed server log mar
  for(const name of ['lookup_roster_student','submit_roster_student_profile']){
   const actual=fn(next,name);
   assert.ok(actual);
-  assert.equal(actual.replace(/RAISE LOG USING ERRCODE = 'SM10[1-4]', MESSAGE = 'SMS_SECURITY_V1_[A-Z_]+';\\n    /g,''),fn(previous,name));
+  assert.equal(actual.replace(/RAISE LOG USING ERRCODE = 'SM10[1-4]', MESSAGE = 'SMS_SECURITY_V1_[A-Z_]+';\n    /g,''),fn(previous,name));
  }
 });
 test('all security markers use fixed literal values, not student identifiers',()=>{
