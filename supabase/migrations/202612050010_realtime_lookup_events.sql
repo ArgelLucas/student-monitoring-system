@@ -89,6 +89,13 @@ EXCEPTION WHEN OTHERS THEN
 END
 $fn$;
 REVOKE ALL ON FUNCTION public.nexus_record_lookup_rejection(text) FROM PUBLIC, anon, authenticated;
+-- Private channel join permission in addition to table-level RLS.
+CREATE POLICY nexus_security_topic_read ON realtime.messages
+ FOR SELECT TO authenticated
+ USING ((SELECT realtime.topic())='nexus-security-events' AND extension='broadcast' AND (SELECT public.nexus_can_read_security_events()));
+CREATE POLICY nexus_security_topic_restrict ON realtime.messages AS RESTRICTIVE
+ FOR SELECT TO authenticated
+ USING ((SELECT realtime.topic()) IS DISTINCT FROM 'nexus-security-events' OR (SELECT public.nexus_can_read_security_events()));
 ALTER PUBLICATION supabase_realtime ADD TABLE public.nexus_security_events;
 CREATE OR REPLACE FUNCTION public.lookup_roster_student(p_student_number text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
