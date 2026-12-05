@@ -1,0 +1,14 @@
+# NEXUS Realtime lookup event store (draft)
+Migration 010 is additive and guarded against a changed lookup RPC. Apply to a disposable staging database after 009; do not rerun 008/009 on production. The event stream covers only normally returning SM101 and SM102 (rate limit), not malformed-input exceptions or SM103/SM104 profile claim/identity errors. Existing PostgreSQL log collection remains the coverage and reporting fallback. Every committed event has a random UUID, server timestamp, and fixed code. No student identifiers or input values. The operator reader allowlist is separate from SMS roles; ordinary students have no access and cannot call the writer.
+ 
+## Staging acceptance
+1. Save existing function definition, verify migration 009 is installed and apply 010 in staging. If guard fails, stop and reconcile the deployed source; do not bypass it.
+2. Create a dedicated Supabase Auth operator account (email/password in staging, not a student or instructor). Enable email authentication only if appropriate for the project and review signup restrictions. From SQL Editor as database owner, insert its verified UUID into public.nexus_security_readers using the statement below. Do not add student accounts. Never use service-role credentials for NEXUS.
+```sql
+INSERT INTO public.nexus_security_readers(user_id)
+VALUES ('REPLACE-WITH-VERIFIED-OPERATOR-UUID'::uuid);
+```
+3. Verify as anonymous and ordinary authenticated accounts: cannot read any security events, list readers, write events, or execute the event writer. Verify the operator can select events but cannot insert/update/delete. Verify the helper returns false for ordinary users. Verify only authorized subscription receives inserts. Use actual distinct JWTs, not SQL Editor's owner privileges.
+4. Using an isolated test roster, check successful lookup, unavailable record, rate-limit rejection, malformed input, profile approval. Confirm only unavailable and rate-limit normal-return branches create rows and original log markers remain. Verify SQL transactions and RLS, and verify no student data in payloads. Compare NEXUS receipt with timestamps; disconnect and reconnect to check backfill and duplicate handling.
+5. Monitor event volume and set an owner-managed retention job before production. Example maintenance (owner only): DELETE FROM public.nexus_security_events WHERE occurred_at < now() - interval '7 days'; No automatic cron is installed. Retention and provider limits bound recovery. Revoke operator access by removing allowlist entry and revoking sessions; disconnected local history remains subject to local retention.
+6. Rollback: stop the NEXUS stream, remove operator access, restore the exact 009 lookup function and its grants, then remove the event table from publication if needed. Preserve event table for evidence rather than dropping it. Retain original gateway and identity logs. No frontend or auth-flow changes in 010.
