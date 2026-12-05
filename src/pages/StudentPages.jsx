@@ -153,6 +153,7 @@ export function ProfilePage() {
     setLookupBusy(true); setLookupHint('Checking official school roster…');
     try {
       const record = await rpc('lookup_roster_student', {p_student_number:number});
+      if (!record || record.student_number !== number || !record.section_id) throw new Error('Student number unavailable or lookup limit reached. Check the number, try again later, or contact your instructor.');
       const offered = (catalog?.sectionSubjects || []).filter(pair =>
         Number(pair.section_id) === Number(record.section_id));
       const chosen = offered.length === 1 ? String(offered[0].subject_id) : '';

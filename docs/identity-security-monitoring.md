@@ -23,3 +23,12 @@ These are rejected operations, not evidence of impersonation or a breach. The ma
 The earlier lookup function inserts an attempt then raises on unavailable numbers. PostgreSQL rolls back the insert when the RPC transaction fails, so the intended five-attempt limit may not count failed lookups. This needs a separate reviewed change to the RPC/client response contract or an independent rate limiter. Do not treat the current limit as validated. Monitoring does not fix initial student-number knowledge being insufficient proof of ownership; instructor approval remains important.
 
 Rollback: restore the two original RPC definitions from migration 004 (not the entire migration). Preserve unrelated schema and student data.
+
+
+## Migration 009 — lookup transaction correction
+
+The follow-up migration returns JSON null rather than throwing for an unavailable or rate-limited valid-format lookup. The attempt insert can therefore commit. The updated client rejects null before populating official fields. Existing authorization, row locking, fixed log markers and successful response shape are preserved. Malformed inputs still reject before lookup. The limit is per authenticated identity; this is not cross-account abuse prevention or proof of student ownership.
+
+Deploy the backward-compatible frontend guard first, then verify the existing RPC definitions and apply 008 and 009 in order in staging. Test with synthetic records and controlled accounts: five valid-format unavailable lookups should persist five attempts; a sixth lookup, including a valid synthetic record, should be refused until the rolling window expires. Verify no other identity is affected, valid lookup still works below threshold, and anon cannot call the RPC. Verify concurrent calls and hosted log markers. Do not deploy automatically to production. Rollback only the affected function definition, with care because rollback reintroduces the original weakness.
+
+Source contract tests do not establish actual PostgreSQL behavior; staging integration tests are required. Initial account ownership and direct profile-claim abuse are separate issues.
