@@ -1,0 +1,47 @@
+name: NEXUS preauthorization verification
+on:
+  push:
+    branches: [nexus-verify-enhanced-v092]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: SMS preauthorization
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_SUPABASE_URL: ""
+      VITE_SUPABASE_PUBLISHABLE_KEY: ""
+      BASE_PATH: /
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Verify candidate identity
+        run: test "$(git hash-object src/lib/report.js)" = "83036c62b922b7a10ab620cb959a1c59ac0cece7"
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate source
+        run: npm run check
+      - name: Full SMS regression tests
+        run: npm test
+      - name: Build SMS
+        run: npm run build
+      - name: CSV parser interoperability
+        run: |
+          node --input-type=module <<'NODE'
+          import {writeFileSync} from 'node:fs';
+          import {toCsv} from './src/lib/report.js';
+          const rows=[{date:'2026-12-12',section:'Section A',subject:'Math, Science',student:'Synthetic "Student"',github:'demo',status:'Present'},{date:'2026-12-13',section:'セクション',subject:'Café',student:'Line\nBreak',github:'demo2',status:'Not checked in'},{date:'=1+1',section:'',subject:'',student:'',github:'',status:''}];
+          writeFileSync('nexus-csv-test.csv',toCsv(rows));
+          NODE
+          python3 - <<'PY'
+          import csv
+          with open('nexus-csv-test.csv',encoding='utf-8-sig',newline='') as f:
+              rows=list(csv.reader(f,strict=True))
+          assert rows == [['Date','Section','Subject','Student','GitHub','Status'],['2026-12-12','Section A','Math, Science','Synthetic "Student"','demo','Present'],['2026-12-13','セクション','Café','Line\nBreak','demo2','Not checked in'],["'=1+1",'','','','','']]
+          print('CSV parser round-trip passed: BOM, quoting, Unicode, embedded newline, guarded ASCII prefix.')
+          PY
