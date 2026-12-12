@@ -56,7 +56,6 @@ export function toCsv(rows, headings = ['Date','Section','Subject','Student','Gi
   // Protect Excel/Sheets from formula injection in student-controlled text.
   const cell = (value) => {
     let v = String(value ?? '');
-    if (/^[\s]*[=+@\-\t\r]/.test(v)) v = `'${v}`;
     return `"${v.replace(/"/g,'""')}"`;
   };
   return '\uFEFF' + [headings.map(cell).join(','),
