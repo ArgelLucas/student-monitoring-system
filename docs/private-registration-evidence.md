@@ -1,0 +1,15 @@
+# SMS private registration evidence (migration 011)
+
+This first security-foundation milestone adds private attribution to the existing committed lookup events from migration 010. It changes neither the successful roster response nor the existing five-attempt-per-15-minute rule. The original fixed SQLSTATE logs and public realtime event shape remain unchanged. Only the authenticated caller's Auth UUID is recorded privately against the committed event UUID; no attempted student number, name, credentials, email snapshot or raw IP header is stored.
+
+The dedicated operator allowlist established by 010 gates a bounded read-only RPC, nexus_read_registration_sources(start, end). A returned email is the account's **current confirmed email in Auth**, not necessarily the address at event time. Unknown or deleted accounts and historical events without mapping remain unknown. The private table has RLS, no client grants and is not in the realtime publication. The RPC accepts a maximum five-minute window within the last seven days, returns at most 51 rows, and exposes no account UUID. Direct reads and writes are unavailable to students and the monitoring operator. Seven-day access bounds and bounded opportunistic cleanup are implemented; arrange a privileged scheduled purge of mapping rows older than seven days before collecting real data if strict deletion timing is required. No IP is stored in this table; browser headers are not trusted attribution evidence.
+
+## Deployment gate (staging first)
+1. Back up the database and check the deployed 009/010 definitions. Migration 011 has an exact 010 writer guard and rolls back on mismatch. Do not rerun migration 010 if it is already installed.
+2. Apply 011 only to an isolated Supabase project with synthetic accounts and verify the existing monitoring reader allowlist. Run full registration and instructor approval checks, permission and denial checks and a hosted realtime test. Use the existing publishable key and dedicated reader; never a service-role key.
+3. Exercise a synthetic lookup and verify the authorized reader sees its event's current confirmed email. Verify anonymous, normal student and revoked reader access is denied, and no identity appears in the realtime payload.
+4. Confirm retention policy and operator access review, then separately authorize production deployment. This branch and migration do not deploy anything or alter the live database.
+
+Run the SQL fixture/check/migration sequence in the dedicated GitHub Actions workflow. It exercises real PostgreSQL 16 against synthetic tables and simulated Auth/Realtime helpers; it does not prove hosted Supabase behavior. The regular SMS test suite and build also run. This is not comprehensive API/DB penetration testing and does not add attribution to exception-based profile claims, authentication failures or older events.
+
+Rollback in staging: restore the reviewed 010 event writer definition and remove execution access to nexus_read_registration_sources; preserve audit history until an authorized retention decision. Never drop existing student or event tables.
