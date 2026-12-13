@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const read=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8');
+const read=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const previous=read('202611260004_student_roster_lookup.sql');
 const next=read('202612050008_identity_security_signals.sql');
 const fn=(sql,name)=>sql.match(new RegExp('CREATE OR REPLACE FUNCTION public\\.'+name+'\\([\\s\\S]*?\\n\\$\\$;'))?.[0];

@@ -1,0 +1,76 @@
+name: SMS security evidence checks
+on:
+  push:
+    branches: [feature/sms-security-evidence-v14]
+  pull_request:
+    branches: [feature/sms-realtime-security]
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_test_only
+          POSTGRES_DB: sms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: synthetic_test_only
+      PGDATABASE: sms_test
+      VITE_SUPABASE_URL: ""
+      VITE_SUPABASE_PUBLISHABLE_KEY: ""
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Source validation
+        run: npm run check
+      - name: SMS regression tests
+        run: npm test
+      - name: Build application
+        run: npm run build
+      - name: Verify actual PostgreSQL registration evidence
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/registration-evidence-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612050009_roster_lookup_rate_limit.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612050010_realtime_lookup_events.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/registration-evidence-check.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612130011_private_registration_evidence.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/private-registration-evidence.test.sql
+
+  windows-regression:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Match Windows checkout line endings
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify SQL files have Windows line endings
+        run: node -e "const fs = require('node:fs'); for (const p of ['202612050008_identity_security_signals.sql','202612050010_realtime_lookup_events.sql']) { if (!fs.readFileSync('supabase/migrations/'+p,'utf8').includes('\r\n')) process.exit(1); }"
+      - name: SMS regression tests on Windows
+        run: npm test
