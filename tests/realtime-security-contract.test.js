@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-const read=p=>readFileSync(new URL('../supabase/migrations/'+p,import.meta.url),'utf8');
+const read=p=>readFileSync(new URL('../supabase/migrations/'+p,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const old=read('202612050009_roster_lookup_rate_limit.sql'),sql=read('202612050010_realtime_lookup_events.sql');
 const fn=s=>s.match(/CREATE OR REPLACE FUNCTION public\.lookup_roster_student\([\s\S]*?\n\$\$;/)[0];
 test('only normally returning rejections add trusted events; lookup auth and success contract unchanged',()=>{
