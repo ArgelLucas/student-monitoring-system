@@ -1,9 +1,9 @@
 name: SMS API authorization checks
 on:
   push:
-    branches: [feature/sms-api-authorization-v15]
+    branches: [feature/sms-api-authorization-v15, feature/sms-api-https-lab-v16]
   pull_request:
-    branches: [feature/sms-security-evidence-v14]
+    branches: [feature/sms-security-evidence-v14, feature/sms-api-authorization-v15]
 permissions:
   contents: read
 jobs:
@@ -53,3 +53,23 @@ jobs:
           done
       - name: Verify role, object and function authorization
         run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/api-authorization.test.sql
+      - name: Seed disposable HTTPS lab and start PostgREST
+        run: |
+          set -euo pipefail
+          test "$PGDATABASE" = sms_api_test
+          sed '/^SET LOCAL ROLE anon;/,$d' tests/sql/api-authorization.test.sql > /tmp/sms-fixture.sql
+          printf '\nCOMMIT;\n' >> /tmp/sms-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/sms-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD 'disposable_authenticator_only'; GRANT anon,authenticated TO authenticator;"
+          docker run -d --name sms-api-lab --network host -e PGRST_DB_URI=postgres://authenticator:disposable_authenticator_only@127.0.0.1:5432/sms_api_test -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET=disposable-lab-jwt-secret-not-for-production-2026 -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 postgrest/postgrest:v12.2.12
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3100/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3100/ >/dev/null
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout /tmp/sms-lab-key.pem -out /tmp/sms-lab-cert.pem
+      - name: Verify actual HTTPS REST and RPC authorization in disposable lab
+        run: node --test tests/api-https-lab.test.mjs
+      - name: Remove disposable PostgREST container
+        if: always()
+        run: docker rm -f sms-api-lab || true
