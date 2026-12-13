@@ -1,0 +1,55 @@
+name: SMS API authorization checks
+on:
+  push:
+    branches: [feature/sms-api-authorization-v15]
+  pull_request:
+    branches: [feature/sms-security-evidence-v14]
+permissions:
+  contents: read
+jobs:
+  authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: sms_api_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sms_api_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: disposable_fixture_only
+      PGDATABASE: sms_api_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Apply actual SMS authorization schema to disposable database
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/api-authorization-fixture.sql
+          for migration in \
+            202611190001_initial.sql \
+            202611190002_schedule_attendance.sql \
+            202611250003_admin_reporting.sql \
+            202611260004_student_roster_lookup.sql \
+            202611260005_class_records.sql \
+            202611260006_attendance_override.sql \
+            202612050008_identity_security_signals.sql \
+            202612050009_roster_lookup_rate_limit.sql \
+            202612050010_realtime_lookup_events.sql \
+            202612130011_private_registration_evidence.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$migration"
+          done
+      - name: Verify role, object and function authorization
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/api-authorization.test.sql
