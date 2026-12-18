@@ -5,6 +5,7 @@ import { LoginPage, ProfilePage, PendingPage, StudentHome, StudentAttendance, St
 import { AdminLayout, Overview, StudentsPage, AttendancePage, ClassesPage, ReportsPage, ActivityPage } from './pages/AdminPages.jsx';
 import { Card } from './components/UI.jsx';
 import { ClassRecordsPage } from './pages/ClassRecordsPage.jsx';
+import { StudentSecurityCheck } from './pages/StudentSecurityCheck.jsx';
 
 function Landing(){const {context}=useSession();return <Navigate replace to={!context?'/login':context.admin?'/admin':!context.profile?'/profile':context.profile.is_approved?'/student':'/pending'}/>;}
 function AdminGate(){const {context}=useSession();return context?.admin?<AdminLayout/>:<Landing/>;}
@@ -24,6 +25,7 @@ export default function App(){
     <Route path="/profile" element={<ProfileGate/>}/>
     <Route path="/pending" element={<PendingGate/>}/>
     <Route path="/student" element={<StudentGate><StudentHome/></StudentGate>}/>
+    <Route path="/student/security-check" element={<StudentGate><StudentSecurityCheck/></StudentGate>}/>
     <Route path="/attendance" element={<StudentGate><StudentAttendance/></StudentGate>}/>
     <Route path="/admin" element={<AdminGate/>}>
       <Route index element={<Overview/>}/>
