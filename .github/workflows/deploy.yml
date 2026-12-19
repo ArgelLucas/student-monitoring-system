@@ -29,6 +29,9 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Explicit opt-in for one manually confirmed, read-only student authorization check.
+          # The page is also gated to this exact GitHub Pages origin and approved students.
+          VITE_SECURITY_CHECK_ENABLED: 'true'
           REPO_NAME: ${{ github.event.repository.name }}
           OWNER: ${{ github.repository_owner }}
         run: |
