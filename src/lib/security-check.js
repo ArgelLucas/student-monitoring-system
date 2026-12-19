@@ -1,11 +1,11 @@
-// The diagnostic must remain disabled by default and cannot target the known
-// production project. These are public project references, never credentials.
-export function stagingCheckReady({enabled,url,stagingRef,productionRef}={}) {
+// Deliberately restricted to the existing SMS production GitHub Pages origin.
+// This is a UI diagnostic guard, not an access-control boundary: SMS and Supabase
+// must enforce authorization independently. No credentials or write operations.
+export function productionCheckReady({enabled,origin,pathname,url}={}){
  if(enabled!=='true')return false;
- if(typeof stagingRef!=='string'||typeof productionRef!=='string')return false;
- if(!/^[a-z0-9]{20}$/.test(stagingRef)||!/^[a-z0-9]{20}$/.test(productionRef))return false;
- if(stagingRef===productionRef)return false;
- return url===`https://${stagingRef}.supabase.co` || url===`https://${stagingRef}.supabase.co/`;
+ if(origin!=='https://argellucas.github.io')return false;
+ if(pathname!=='/student-monitoring-system/')return false;
+ return typeof url==='string'&&/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(url);
 }
 
 // One operator-initiated, read-only authorization check. Never return admin data or credentials.
