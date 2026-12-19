@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {verifyStudentAdminTableDenial,stagingCheckReady} from '../src/lib/security-check.js';
+import {verifyStudentAdminTableDenial,productionCheckReady} from '../src/lib/security-check.js';
 
 const client=(httpStatus=403,{user=true,session=true,admin=false,throwNetwork=false}={})=>{
  const hits=[];
@@ -56,23 +56,28 @@ test('student-only route is protected by existing StudentGate',()=>{
  assert.match(app,/path="\/student\/security-check" element=\{<StudentGate><StudentSecurityCheck\/><\/StudentGate>\}/);
  const jsx=readFileSync(new URL('../src/pages/StudentSecurityCheck.jsx',import.meta.url),'utf8');
  assert.match(jsx,/verifyStudentAdminTableDenial\(supabase\)/);
- assert.match(jsx,/disabled=\{busy \|\| Boolean\(result\) \|\| !stagingEnabled\}/);
+ assert.ok(jsx.includes('disabled={busy || Boolean(result) || alreadyChecked || !productionEnabled}'));
+ assert.ok(jsx.includes("window.confirm('PRODUCTION:"));
  assert.doesNotMatch(jsx,/set_student_approval|service_role/);
 });
 
-test('staging diagnostic stays disabled when preview is misconfigured or targets production',()=>{
- const base={enabled:'true',url:'https://abcdefghijklmnopqrst.supabase.co',stagingRef:'abcdefghijklmnopqrst',productionRef:'uvwxyzabcdefghijklmn'};
- assert.equal(stagingCheckReady(base),true);
- assert.equal(stagingCheckReady({...base,url:base.url+'/'}),true);
- assert.equal(stagingCheckReady({...base,enabled:'false'}),false);
- assert.equal(stagingCheckReady({...base,enabled:undefined}),false);
- assert.equal(stagingCheckReady({...base,productionRef:base.stagingRef}),false);
- assert.equal(stagingCheckReady({...base,productionRef:undefined}),false);
- assert.equal(stagingCheckReady({...base,stagingRef:undefined}),false);
- assert.equal(stagingCheckReady({...base,url:'https://uvwxyzabcdefghijklmn.supabase.co'}),false);
- assert.equal(stagingCheckReady({...base,url:'http://abcdefghijklmnopqrst.supabase.co'}),false);
- assert.equal(stagingCheckReady({...base,url:'https://untrusted.example'}),false);
+test('production diagnostic requires deliberate opt-in, exact GitHub Pages origin, and valid Supabase URL',()=>{
+ const base={enabled:'true',origin:'https://argellucas.github.io',pathname:'/student-monitoring-system/',url:'https://abcdefghijklmnopqrst.supabase.co'};
+ assert.equal(productionCheckReady(base),true);
+ assert.equal(productionCheckReady({...base,url:base.url+'/'}),true);
+ assert.equal(productionCheckReady({...base,enabled:'false'}),false);
+ assert.equal(productionCheckReady({...base,enabled:undefined}),false);
+ assert.equal(productionCheckReady({...base,origin:'http://argellucas.github.io'}),false);
+ assert.equal(productionCheckReady({...base,origin:'https://preview.example.org'}),false);
+ assert.equal(productionCheckReady({...base,pathname:'/student-monitoring-system-preview/'}),false);
+ assert.equal(productionCheckReady({...base,pathname:'/'}),false);
+ assert.equal(productionCheckReady({...base,url:'https://untrusted.example.org'}),false);
+ assert.equal(productionCheckReady({...base,url:'http://abcdefghijklmnopqrst.supabase.co'}),false);
+ assert.equal(productionCheckReady({...base,url:'https://not-a-valid-ref.supabase.co'}),false);
  const jsx=readFileSync(new URL('../src/pages/StudentSecurityCheck.jsx',import.meta.url),'utf8');
- assert.match(jsx,/!stagingEnabled/);
- assert.match(jsx,/disabled=\{busy \|\| Boolean\(result\) \|\| !stagingEnabled\}/);
+ assert.ok(jsx.includes('!productionEnabled'));
+ assert.ok(jsx.includes('disabled={busy || Boolean(result) || alreadyChecked || !productionEnabled}'));
+ assert.ok(jsx.includes('window.confirm(\'PRODUCTION:'));
+ assert.ok(jsx.includes("window.sessionStorage.setItem(STORAGE_KEY,'yes')"));
+ assert.doesNotMatch(jsx,/signInWithPassword|service_role|set_student_approval/);
 });
