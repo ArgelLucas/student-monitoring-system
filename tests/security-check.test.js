@@ -56,7 +56,7 @@ test('student-only route is protected by existing StudentGate',()=>{
  assert.match(app,/path="\/student\/security-check" element=\{<StudentGate><StudentSecurityCheck\/><\/StudentGate>\}/);
  const jsx=readFileSync(new URL('../src/pages/StudentSecurityCheck.jsx',import.meta.url),'utf8');
  assert.match(jsx,/verifyStudentAdminTableDenial\(supabase\)/);
- assert.match(jsx,/disabled=\{busy \|\| Boolean\(result\)\}/);
+ assert.match(jsx,/disabled=\{busy \|\| Boolean\(result\) \|\| !stagingEnabled\}/);
  assert.doesNotMatch(jsx,/set_student_approval|service_role/);
 });
 
