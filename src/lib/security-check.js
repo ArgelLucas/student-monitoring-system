@@ -1,3 +1,13 @@
+// The diagnostic must remain disabled by default and cannot target the known
+// production project. These are public project references, never credentials.
+export function stagingCheckReady({enabled,url,stagingRef,productionRef}={}) {
+ if(enabled!=='true')return false;
+ if(typeof stagingRef!=='string'||typeof productionRef!=='string')return false;
+ if(!/^[a-z0-9]{20}$/.test(stagingRef)||!/^[a-z0-9]{20}$/.test(productionRef))return false;
+ if(stagingRef===productionRef)return false;
+ return url===`https://${stagingRef}.supabase.co` || url===`https://${stagingRef}.supabase.co/`;
+}
+
 // One operator-initiated, read-only authorization check. Never return admin data or credentials.
 // This is a HEAD request to the protected table, not a test of every admin function.
 export async function verifyStudentAdminTableDenial(client) {
