@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {verifyStudentAdminTableDenial} from '../src/lib/security-check.js';
+import {verifyStudentAdminTableDenial,stagingCheckReady} from '../src/lib/security-check.js';
 
 const client=(httpStatus=403,{user=true,session=true,admin=false,throwNetwork=false}={})=>{
  const hits=[];
@@ -58,4 +58,21 @@ test('student-only route is protected by existing StudentGate',()=>{
  assert.match(jsx,/verifyStudentAdminTableDenial\(supabase\)/);
  assert.match(jsx,/disabled=\{busy \|\| Boolean\(result\)\}/);
  assert.doesNotMatch(jsx,/set_student_approval|service_role/);
+});
+
+test('staging diagnostic stays disabled when preview is misconfigured or targets production',()=>{
+ const base={enabled:'true',url:'https://abcdefghijklmnopqrst.supabase.co',stagingRef:'abcdefghijklmnopqrst',productionRef:'uvwxyzabcdefghijklmn'};
+ assert.equal(stagingCheckReady(base),true);
+ assert.equal(stagingCheckReady({...base,url:base.url+'/'}),true);
+ assert.equal(stagingCheckReady({...base,enabled:'false'}),false);
+ assert.equal(stagingCheckReady({...base,enabled:undefined}),false);
+ assert.equal(stagingCheckReady({...base,productionRef:base.stagingRef}),false);
+ assert.equal(stagingCheckReady({...base,productionRef:undefined}),false);
+ assert.equal(stagingCheckReady({...base,stagingRef:undefined}),false);
+ assert.equal(stagingCheckReady({...base,url:'https://uvwxyzabcdefghijklmn.supabase.co'}),false);
+ assert.equal(stagingCheckReady({...base,url:'http://abcdefghijklmnopqrst.supabase.co'}),false);
+ assert.equal(stagingCheckReady({...base,url:'https://untrusted.example'}),false);
+ const jsx=readFileSync(new URL('../src/pages/StudentSecurityCheck.jsx',import.meta.url),'utf8');
+ assert.match(jsx,/!stagingEnabled/);
+ assert.match(jsx,/disabled=\{busy \|\| Boolean\(result\) \|\| !stagingEnabled\}/);
 });
